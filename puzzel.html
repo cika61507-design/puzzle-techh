@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Puzzel Tech</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#9ad9ff;
+  text-align:center;
+}
+h1{margin:10px}
+
+.menu,.game,.finish,.end{display:none}
+
+.logo{
+  width:150px;
+  max-width:80vw;
+  margin:15px auto;
+  display:block;
+}
+
+button{
+  padding:12px 20px;
+  margin:10px;
+  font-size:16px;
+  cursor:pointer;
+}
+
+.area{
+  position:relative;
+  min-height:320px;
+}
+
+.targets{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:10px;
+}
+
+.slot{
+  width:150px;
+  height:70px;
+  border:2px dashed #333;
+  background:#dff3ff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+}
+
+.item{
+  width:90px;
+  height:70px;
+  background:#fff;
+  border:2px solid #333;
+  font-size:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:absolute;
+  cursor:grab;
+  user-select:none;
+  touch-action:none; /* penting agar sentuhan tidak scroll */
+}
+
+#info{
+  margin-top:10px;
+  color:red;
+  font-size:14px;
+  font-weight:bold;
+}
+
+.stars{
+  font-size:45px;
+  color:gold;
+}
+.star{
+  opacity:0;
+  transform:scale(0);
+  transition:.3s;
+}
+.star.show{
+  opacity:1;
+  transform:scale(1);
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div class="menu" style="display:block">
+  <h1>🧩 PUZZEL TECH</h1>
+  <img src="https://raw.githubusercontent.com/cika61507-design/puzzle-techh/main/logo.JPG" class="logo">
+  <button onclick="startGame()">Mulai Game</button>
+</div>
+
+<!-- GAME -->
+<div class="game">
+  <h2 id="levelText"></h2>
+  <div class="area" id="area">
+    <div class="targets" id="targets"></div>
+  </div>
+  <div id="info"></div>
+</div>
+
+<!-- FINISH LEVEL -->
+<div class="finish" id="finishScreen">
+  <h2>LEVEL SELESAI 🎉</h2>
+  <div class="stars">
+    <span class="star">⭐</span>
+    <span class="star">⭐</span>
+    <span class="star">⭐</span>
+    <span class="star">⭐</span>
+    <span class="star">⭐</span>
+  </div>
+  <button onclick="nextLevel()">Lanjut Level</button>
+  <button onclick="backToMenu()">Kembali ke Menu</button>
+</div>
+
+<!-- END GAME -->
+<div class="end">
+  <h2>🎊 GAME SELESAI 🎊</h2>
+  <button onclick="location.reload()">Main Ulang</button>
+  <button onclick="backToMenu()">Kembali ke Menu</button>
+</div>
+
+<!-- AUDIO -->
+<audio id="soundCorrect" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="soundWrong" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+<audio id="soundStar" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+let level=1, correct=0, drag=null, offX=0, offY=0;
+
+const levelTitle={
+  1:"Level 1 – Perangkat Luar",
+  2:"Level 2 – Komponen Dalam",
+  3:"Level 3 – Perangkat Jaringan",
+  4:"Level 4 – Perangkat Input",
+  5:"Level 5 – Perangkat Output"
+};
+
+const levels={
+1:[
+ {n:"Monitor",e:"🖥️",i:"Monitor menampilkan hasil kerja komputer."},
+ {n:"Keyboard",e:"⌨️",i:"Keyboard digunakan untuk mengetik."},
+ {n:"Mouse",e:"🖱️",i:"Mouse digunakan untuk menggerakkan kursor."}
+],
+2:[
+ {n:"Processor",e:"⚙️",i:"Processor adalah otak komputer."},
+ {n:"RAM",e:"🧠",i:"RAM menyimpan data sementara."},
+ {n:"Harddisk",e:"💾",i:"Harddisk menyimpan data permanen."}
+],
+3:[
+ {n:"Router",e:"📡",i:"Router menghubungkan jaringan internet."},
+ {n:"Switch",e:"🔀",i:"Switch menghubungkan banyak perangkat."},
+ {n:"Modem",e:"🌐",i:"Modem mengubah sinyal internet."}
+],
+4:[
+ {n:"Microphone",e:"🎤",i:"Microphone menangkap suara."},
+ {n:"Webcam",e:"📷",i:"Webcam menangkap gambar."},
+ {n:"Scanner",e:"📠",i:"Scanner memindai dokumen."}
+],
+5:[
+ {n:"Printer",e:"🖨️",i:"Printer mencetak dokumen."},
+ {n:"Speaker",e:"🔊",i:"Speaker menghasilkan suara."},
+ {n:"Proyektor",e:"📽️",i:"Proyektor menampilkan layar."}
+]
+};
+
+const sC=soundCorrect, sW=soundWrong, sS=soundStar;
+
+function startGame(){
+ document.querySelector(".menu").style.display="none";
+ document.querySelector(".game").style.display="block";
+ loadLevel();
+}
+
+function loadLevel(){
+ correct=0;
+ info.innerText="";
+ area.innerHTML='<div class="targets" id="targets"></div>';
+ levelText.innerText=levelTitle[level];
+
+ let x=20,y=120;
+ levels[level].forEach(c=>{
+  let slot=document.createElement("div");
+  slot.className="slot";
+  slot.innerText=c.n;
+  slot.dataset.name=c.n;
+  targets.appendChild(slot);
+
+  let item=document.createElement("div");
+  item.className="item";
+  item.innerText=c.e;
+  item.dataset.name=c.n;
+  item.dataset.info=c.i;
+  item.style.left=x+"px";
+  item.style.top=y+"px";
+
+  // Support drag di PC & HP
+  item.onpointerdown=e=>{
+   drag=item;
+   offX=e.clientX-item.offsetLeft;
+   offY=e.clientY-item.offsetTop;
+   e.preventDefault();
+  };
+
+  area.appendChild(item);
+  x+=110; if(x>300){x=20;y+=90;}
+ });
+}
+
+// Dragging untuk PC & HP
+document.onpointermove=e=>{
+ if(drag){
+  drag.style.left=e.clientX-offX+"px";
+  drag.style.top=e.clientY-offY+"px";
+ }
+};
+document.onpointerup=()=>{
+ if(drag){ checkDrop(drag); drag=null; }
+};
+
+function checkDrop(item){
+ let salah=false;
+ document.querySelectorAll(".slot").forEach(slot=>{
+  let a=item.getBoundingClientRect();
+  let b=slot.getBoundingClientRect();
+  if(!(a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom)){
+   if(item.dataset.name===slot.dataset.name){
+    item.remove();
+    correct++;
+    sC.currentTime=0; sC.play();
+    info.innerText="";
+    if(correct===levels[level].length) finish();
+   }else{
+    salah=true;
+   }
+  }
+ });
+ if(salah){
+  sW.currentTime=0; sW.play();
+  info.innerText="❌ Salah! "+item.dataset.info;
+ }
+}
+
+function finish(){
+ document.querySelector(".game").style.display="none";
+ document.getElementById("finishScreen").style.display="block";
+
+ document.querySelectorAll(".star").forEach((s,i)=>{
+  s.classList.remove("show");
+  setTimeout(()=>{
+   s.classList.add("show");
+   sS.currentTime=0; sS.play();
+  }, i*400);
+ });
+}
+
+function nextLevel(){
+ document.getElementById("finishScreen").style.display="none";
+ if(level<5){
+  level++;
+  document.querySelector(".game").style.display="block";
+  loadLevel();
+ }else{
+  document.querySelector(".end").style.display="block";
+ }
+}
+
+function backToMenu(){
+ level=1;
+ document.querySelector(".game").style.display="none";
+ document.querySelector(".finish").style.display="none";
+ document.querySelector(".end").style.display="none";
+ document.querySelector(".menu").style.display="block";
+}
+</script>
+
+</body>
+</html>
