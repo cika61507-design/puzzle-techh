@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Puzzel Tech</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:#9ad9ff;
+    text-align:center;
+}
+h1{ margin:10px }
+
+.menu,.game,.finish,.end{ display:none }
+
+button{
+    padding:12px 20px;
+    font-size:16px;
+    margin:10px;
+    cursor:pointer;
+}
+
+.logo{
+    width:150px;
+    margin-top:30px;
+}
+
+.area{
+    position:relative;
+    min-height:360px;
+}
+
+.targets{
+    display:flex;
+    justify-content:center;
+    gap:15px;
+    flex-wrap:wrap;
+    margin-top:20px;
+}
+
+.slot{
+    width:160px;
+    height:80px;
+    border:2px dashed #333;
+    background:#e8f6ff;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-weight:bold;
+}
+
+.item{
+    width:90px;
+    height:80px;
+    font-size:45px;
+    background:white;
+    border:2px solid #333;
+    position:absolute;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    cursor:grab;
+}
+
+#info{
+    margin-top:15px;
+    font-weight:bold;
+    color:red;
+}
+
+.stars{
+    font-size:45px;
+}
+.star{
+    opacity:0;
+    transform:scale(0);
+    transition:0.3s;
+}
+.star.show{
+    opacity:1;
+    transform:scale(1);
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧩 PUZZEL TECH</h1>
+
+<!-- MENU -->
+<div class="menu" style="display:block">
+    <img src="logo.jpg" class="logo"><br>
+    <button onclick="startGame()">Mulai Game</button>
+</div>
+
+<!-- GAME -->
+<div class="game">
+    <h2 id="levelText"></h2>
+    <div class="area" id="area">
+        <div class="targets" id="targets"></div>
+    </div>
+    <div id="info"></div>
+</div>
+
+<!-- FINISH LEVEL -->
+<div class="finish">
+    <h2>LEVEL SELESAI 🎉</h2>
+    <div class="stars">
+        <span class="star">⭐</span>
+        <span class="star">⭐</span>
+        <span class="star">⭐</span>
+        <span class="star">⭐</span>
+        <span class="star">⭐</span>
+    </div>
+    <button onclick="nextLevel()">Lanjut</button>
+</div>
+
+<!-- END GAME -->
+<div class="end">
+    <h2>🎉 GAME TELAH SELESAI 🎉</h2>
+    <p><b>Selamat!</b> Kamu telah menyelesaikan hingga <u>LEVEL TERAKHIR (Level 5)</u>.</p>
+    <p>Terima kasih telah memainkan <b>Puzzel Tech</b>.</p>
+    <button onclick="backToMenu()">Kembali ke Menu</button>
+</div>
+
+<!-- AUDIO -->
+<audio id="soundCorrect" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="soundWrong" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+<audio id="soundStar" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+let level = 1;
+let correct = 0;
+let dragged = null, offX = 0, offY = 0;
+
+const levels = {
+1:{
+ title:"Level 1: Perangkat Luar",
+ data:[
+  {name:"Monitor",emoji:"🖥️",info:"Monitor menampilkan output komputer."},
+  {name:"Keyboard",emoji:"⌨️",info:"Keyboard digunakan untuk mengetik."},
+  {name:"Mouse",emoji:"🖱️",info:"Mouse untuk menggerakkan kursor."}
+ ]
+},
+2:{
+ title:"Level 2: Komponen Dalam",
+ data:[
+  {name:"Processor",emoji:"🛠️",info:"Processor mengolah semua data."},
+  {name:"RAM",emoji:"🧠",info:"RAM menyimpan data sementara."},
+  {name:"Harddisk",emoji:"💾",info:"Harddisk menyimpan data permanen."}
+ ]
+},
+3:{
+ title:"Level 3: Perangkat Jaringan",
+ data:[
+  {name:"Router",emoji:"📡",info:"Router menghubungkan jaringan internet."},
+  {name:"Switch",emoji:"🔀",info:"Switch menghubungkan banyak perangkat dalam LAN."},
+  {name:"Modem",emoji:"🌐",info:"Modem mengubah sinyal digital dan analog."},
+  {name:"Access Point",emoji:"📶",info:"Access Point memancarkan sinyal WiFi."}
+ ]
+},
+4:{
+ title:"Level 4: Perangkat Input",
+ data:[
+  {name:"Scanner",emoji:"📠",info:"Scanner mengubah dokumen menjadi file digital."},
+  {name:"Webcam",emoji:"📷",info:"Webcam menangkap gambar dan video."},
+  {name:"Microphone",emoji:"🎤",info:"Microphone merekam suara."}
+ ]
+},
+5:{
+ title:"Level 5: Perangkat Output",
+ data:[
+  {name:"Printer",emoji:"🖨️",info:"Printer mencetak data ke kertas."},
+  {name:"Speaker",emoji:"🔊",info:"Speaker menghasilkan suara."},
+  {name:"Projector",emoji:"📽️",info:"Proyektor menampilkan layar ke bidang besar."}
+ ]
+}
+};
+
+const sCorrect=document.getElementById("soundCorrect");
+const sWrong=document.getElementById("soundWrong");
+const sStar=document.getElementById("soundStar");
+
+function startGame(){
+    sCorrect.play().then(()=>sCorrect.pause());
+    sWrong.play().then(()=>sWrong.pause());
+    sStar.play().then(()=>sStar.pause());
+
+    document.querySelector(".menu").style.display="none";
+    document.querySelector(".game").style.display="block";
+    loadLevel();
+}
+
+function loadLevel(){
+    correct=0;
+    document.getElementById("info").innerText="";
+    document.getElementById("levelText").innerText=levels[level].title;
+
+    const area=document.getElementById("area");
+    const targets=document.getElementById("targets");
+    targets.innerHTML="";
+    area.querySelectorAll(".item").forEach(i=>i.remove());
+
+    let x=30;
+    levels[level].data.forEach(c=>{
+        const slot=document.createElement("div");
+        slot.className="slot";
+        slot.innerText=c.name;
+        slot.dataset.name=c.name;
+        targets.appendChild(slot);
+
+        const item=document.createElement("div");
+        item.className="item";
+        item.innerText=c.emoji;
+        item.dataset.name=c.name;
+        item.dataset.info=c.info;
+        item.style.left=x+"px";
+        item.style.top="240px";
+
+        item.onpointerdown=e=>{
+            dragged=item;
+            offX=e.clientX-item.offsetLeft;
+            offY=e.clientY-item.offsetTop;
+        };
+
+        area.appendChild(item);
+        x+=110;
+    });
+}
+
+document.onpointermove=e=>{
+    if(!dragged)return;
+    dragged.style.left=e.clientX-offX+"px";
+    dragged.style.top=e.clientY-offY+"px";
+};
+
+document.onpointerup=()=>{
+    if(!dragged)return;
+    let info=document.getElementById("info");
+
+    document.querySelectorAll(".slot").forEach(slot=>{
+        let a=slot.getBoundingClientRect();
+        let b=dragged.getBoundingClientRect();
+
+        if(!(b.right<a.left||b.left>a.right||b.bottom<a.top||b.top>a.bottom)){
+            if(dragged.dataset.name===slot.dataset.name){
+                dragged.remove();
+                correct++;
+                sCorrect.currentTime=0; sCorrect.play();
+                info.innerText="";
+                if(correct===levels[level].data.length) finish();
+            }else{
+                sWrong.currentTime=0; sWrong.play();
+                info.innerText="❌ Salah! "+dragged.dataset.info;
+            }
+        }
+    });
+    dragged=null;
+};
+
+function finish(){
+    document.querySelector(".game").style.display="none";
+    document.querySelector(".finish").style.display="block";
+
+    const stars=document.querySelectorAll(".star");
+    stars.forEach(s=>s.classList.remove("show"));
+
+    stars.forEach((s,i)=>{
+        setTimeout(()=>{
+            s.classList.add("show");
+            sStar.currentTime=0;
+            sStar.play();
+        }, i*350);
+    });
+}
+
+function nextLevel(){
+    document.querySelector(".finish").style.display="none";
+    if(level < 5){
+        level++;
+        document.querySelector(".game").style.display="block";
+        loadLevel();
+    }else{
+        document.querySelector(".end").style.display="block";
+    }
+}
+
+function backToMenu(){
+    level=1;
+    document.querySelector(".end").style.display="none";
+    document.querySelector(".menu").style.display="block";
+}
+</script>
+
+</body>
+</html>
